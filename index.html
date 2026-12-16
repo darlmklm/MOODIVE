@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f4f5f5">
+<title>MOODIVE 무다이브</title>
+<meta name="description" content="무드를 찾지 말고, 빠져들어. 아이디어나 ChatGPT 대화를 넣으면 검색어를 정리하고 수백 장의 이미지를 무드보드 한 장으로 펼쳐 줍니다.">
+<meta property="og:title" content="MOODIVE 무다이브">
+<meta property="og:description" content="무드를 찾지 말고, 빠져들어.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://darlmklm.github.io/moodive/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css">
+<link rel="stylesheet" href="styles.css">
+<script src="words.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body data-view="home">
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="top">
+  <a href="#home" class="name">MOODIVE <span>무다이브</span></a>
+  <span class="depth" id="depth"></span>
+  <button type="button" id="share">링크 복사</button>
+  <a href="#saved" class="to-saved">담은 무드 <b id="count">0</b></a>
+</header>
+
+<main id="main">
+  <section id="home" class="home">
+    <h1 class="mark" id="mark" aria-label="MOODIVE"></h1>
+    <form id="homeForm" class="ask" role="search">
+      <label class="sr" for="ask">아이디어, 키워드, ChatGPT 대화</label>
+      <textarea id="ask" rows="1" maxlength="6000" placeholder="어떤 무드를 원해요?"></textarea>
+      <button type="submit">빠져들기</button>
+    </form>
+    <div class="under">
+      <p>아이디어 한 줄도, 키워드 여러 개도, ChatGPT와 나눈 대화를 통째로 붙여 넣어도 돼요.<br>
+        <button type="button" id="gpt">ChatGPT에게 시킬 말 복사</button></p>
+      <div id="tries" class="tries"></div>
+    </div>
+    <p class="slogan">무드를 찾지 말고,<br>빠져들어.</p>
+  </section>
+
+  <section id="board" class="board" hidden aria-label="무드보드">
+    <form id="boardForm" class="ask" role="search">
+      <label class="sr" for="again">지금 보는 무드, 고쳐서 다시 빠져들기</label>
+      <textarea id="again" rows="1" maxlength="6000"></textarea>
+      <button type="submit">다시</button>
+    </form>
+    <p class="cut" id="cut"></p>
+    <div class="keys" id="keys" role="group" aria-label="검색어"></div>
+    <div class="line" id="line"></div>
+    <div class="slim" id="slim" role="group" aria-label="검색어" hidden></div>
+    <div class="wall" id="wall"></div>
+    <div class="tail" id="tail" role="status"></div>
+  </section>
+
+  <section id="saved" class="saved" hidden aria-labelledby="savedTitle">
+    <div class="saved-top">
+      <h1 id="savedTitle">담은 무드</h1>
+      <div>
+        <button type="button" id="addLink">Pinterest 링크로 담기</button>
+        <button type="button" id="copyNotes">메모와 링크 복사</button>
+        <button type="button" id="pdf">PDF로 저장</button>
+        <button type="button" id="empty">비우기</button>
+      </div>
+    </div>
+    <div id="savedBody"></div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>이미지는 V&amp;A, 클리블랜드 미술관, Openverse, Wikimedia Commons에서 실시간으로 불러와요. 작업에 쓰기 전에 원본 페이지에서 저작권을 확인하세요.</p>
+  <p>사전에 없는 낱말만 MyMemory 번역기로 보내요. 담은 무드는 이 브라우저에만 저장돼요.</p>
+</footer>
+
+<dialog id="detail" class="detail" aria-labelledby="dTitle">
+  <button type="button" class="x" data-close>닫기</button>
+  <div class="d-img"><img id="dImg" alt=""></div>
+  <div class="d-body">
+    <h2 id="dTitle"></h2>
+    <p id="dMeta"></p>
+    <button type="button" id="dDive" class="dive">이 무드로 더 빠져들기</button>
+    <form id="dForm">
+      <label for="dNote">여기서 뭘 가져오고 싶어요?</label>
+      <textarea id="dNote" rows="2" maxlength="300" placeholder="예: 테두리가 살짝 어긋난 느낌"></textarea>
+      <button type="submit" id="dSave">담기</button>
+    </form>
+    <p class="d-links"><a id="dPin" target="_blank" rel="noopener noreferrer">내 Pinterest에 저장</a><a id="dLens" target="_blank" rel="noopener noreferrer">Google 렌즈로 닮은 이미지 찾기</a><a id="dPage" target="_blank" rel="noopener noreferrer">원본 페이지</a></p>
+  </div>
+</dialog>
+
+<dialog id="paste" class="paste" aria-labelledby="pTitle">
+  <button type="button" class="x" data-close>닫기</button>
+  <h2 id="pTitle">링크로 담기</h2>
+  <p>Pinterest 핀과 보드, Behance 프로젝트, Are.na 채널, 이미지 주소를 담을 수 있어요.</p>
+  <form id="pForm">
+    <label for="pUrl">주소</label>
+    <input id="pUrl" type="url" inputmode="url" required placeholder="https://www.pinterest.com/pin/…">
+    <label for="pNote">여기서 뭘 가져오고 싶어요?</label>
+    <textarea id="pNote" rows="2" maxlength="300"></textarea>
+    <p class="err" id="pErr" role="alert"></p>
+    <button type="submit">담기</button>
+  </form>
+</dialog>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<noscript>MOODIVE는 자바스크립트가 켜져 있어야 움직여요.</noscript>
+</body>
+</html>
