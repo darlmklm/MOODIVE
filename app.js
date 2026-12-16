@@ -32,7 +32,7 @@
   };
 
   /* ---------- 1. 문장 읽기 ---------- */
-  const AXES = [['field', '분야', W.fields], ['form', '형태', W.forms], ['mood', '분위기', W.moods], ['material', '재료', W.materials], ['subject', '대상', W.subjects]];
+  const AXES = [['thing', '소재', W.things], ['field', '분야', W.fields], ['form', '형태', W.forms], ['mood', '분위기', W.moods], ['material', '재료', W.materials], ['subject', '대상', W.subjects]];
 
   function read(text, drop = new Set(), translated = {}) {
     const found = [];
@@ -67,7 +67,7 @@
       const raw = w;
       w = w.replace(/(에서|으로|에게|처럼|같은|하는|되는|이랑|부터|까지)$/, '').replace(/([가-힣]{2,})(을|를|이|가|은|는|의|에|와|과|도|로)$/, '$1');
       if (w.length < 2 || W.stop.test(w)) continue;
-      if (!/[가-힣]/.test(w) && /^(the|and|for|with|like|that|this|design|of|in|not|but)$/i.test(w)) continue;
+      if (!/[가-힣]/.test(w) && /^(the|and|for|with|like|that|this|design|designs|of|in|on|not|but|system|concept|idea|style|mood|reference|references|project|visual|visuals|art|artwork|print|vibe|aesthetic|feeling|image|images|some|want|need)$/i.test(w)) continue;
       // '버스 정류장'처럼 붙어 있는 이름은 한 덩어리로
       const prev = unknown.at(-1);
       if (prev && prev.bare && prev.end + 1 === m.index && !/한$|운$/.test(prev.ko)) { prev.ko += ' ' + w; prev.end = m.index + raw.length; prev.bare = raw === w; continue; }
@@ -83,7 +83,7 @@
     const head = strong.at(-1) || fields.at(-1) || null;
     return {
       text, chips: all.map(c => ({ ...c, id: id(c) })), head, side: strong.filter(f => f !== head),
-      forms: by('form'), moods: by('mood'), materials: by('material'), subjects: by('subject'),
+      things: by('thing'), forms: by('form'), moods: by('mood'), materials: by('material'), subjects: by('subject'),
       words: by('word').filter(w => w.en), pending: by('word').filter(w => !w.en).map(w => w.ko),
       out: all.filter(c => c.out)
     };
@@ -110,7 +110,7 @@
     const f = p.head, fq = f ? f.en : 'graphic design', fm = f ? f.e[3] : 'print', fko = f ? f.ko : '그래픽';
     const order = W.forms.map(e => e[1]);
     const form = [...p.forms].sort((a, b) => order.indexOf(a.ko) - order.indexOf(b.ko))[0], mat = p.materials[0], word = p.words[0], subj = p.subjects[0], mood = p.moods[0];
-    const key = form || word || mat || subj || mood;
+    const key = word || form || mat || subj || mood;
     const core = key ? key.en : '', coreKo = key ? key.ko : '';
     const cm = W.museum[core] || core, fs = W.short[fq] || fq;
     const outEn = p.out.map(o => o.en).join(' ');
@@ -164,23 +164,40 @@
       if (hit) { out.push(hit); if (/[가-힣]/.test(s)) rest.push(s.replace(hit, ' ')); } else rest.push(raw);
     }
     const talk = /^(sure|here|okay|ok|yes|you|chatgpt|keywords?|pinterest|behance|copy code|user|assistant|search)\b/i;
-    return { phrases: uniq(out.map(s => s.toLowerCase().replace(/\s+/g, ' ').trim())).filter(s => !talk.test(s)).slice(0, 12), rest: rest.join('\n').trim() };
+    const koItems = many ? uniq(parts.map(clean).filter(x => /[가-힣]/.test(x) && x.length >= 2 && x.length <= 18 && x.split(' ').length <= 4 && !/[.!?:]$/.test(x) && !/(요|[습했한된이]다|까|줘|싶어|[^로]고|하게|제외)$/.test(x))) : [];
+    return { koItems: koItems.length > 1 || out.length ? koItems.slice(0, 8) : [], phrases: uniq(out.map(s => s.toLowerCase().replace(/\s+/g, ' ').trim())).filter(s => !talk.test(s)).slice(0, 12), rest: rest.join('\n').trim() };
   }
 
   const COLORS = [['#00b6f5', 0], ['#2b12f5', 1], ['#ffe600', 0], ['#ff5a4d', 0], ['#22e36b', 0], ['#4a2a52', 1], ['#b9a0d6', 0], ['#3c4a2c', 1], ['#35d6cc', 0], ['#c9a94a', 0]];
   // 검색 방향: 말한 그대로를 먼저 두껍게, 그다음 옆으로 넓힌다
-  function suggest(p, round = 0) {
-    const s = hash(p.text), L = (k, n) => { const l = makeLane(k, n, p); return { ko: l.to, q: l.q, m: l.m, o: l.o }; };
+  const koOf = en => W.things.find(t => t[2] === en || t[2] + 's' === en)?.[1] || '';
+  const thingOf = p => p.things[0] || p.words[0] || null;
+  const hasKo = t => /[가-힣]/.test(t);
+  function suggest(p, round = 0) { const t = thingOf(p); return t ? aboutThing(p, t.en, round, hasKo(t.ko) ? t.ko : koOf(t.en)) : aboutFeeling(p, round); }
+  // 오리, 고양이처럼 소재가 있을 때: 소재는 붙잡고 그래픽의 종류만 바꾼다
+  function aboutThing(p, t, round, tk) {
+    const mood = (p.moods[0] || p.materials[0])?.en.split(' ')[0] || '', f = p.head, fs = f ? W.short[f.en] || f.en : 'graphic', moodKo = (p.moods[0] || p.materials[0])?.ko || '', must = '!' + t + (tk ? ' ' + tk : ''), ko2 = x => tk ? tidy(`${moodKo} ${tk} ${x}`) : '', noun = t.split(' ').at(-1);
+    const make = ([ko, en, type]) => ({ ko, kq: ko2(ko), q: tidy(`${mood} ${t} ${en}`), m: type ? [`${t}@${type}`] : [], o: [tidy(`${t} ${en}`)], must,
+      s: en === 'illustration' ? [`rawpixel:${t} illustration`, `wkd:${t}`] : en === 'icon' ? [`mono:${t}`] : en === 'sticker' ? [`icon:${t}`] : en === 'character' ? [`rawpixel:${t} cartoon`] : en === 'logo' ? [`wkl:${t}`] : [] });
+    const rest = W.formats.filter(([ko, en]) => !f || (ko !== f.ko && !f.en.includes(en)));
+    if (round) return rest.slice(7 + (round - 1) * 3, 7 + round * 3).map(make);
+    const plain = !f || f.ko === '그래픽', adj = p.things[0] && p.words[0] ? p.words[0].en.split(' ')[0] : '', main = { ko: '말한 그대로', kq: hasKo(p.text) && p.text.length <= 40 ? p.text : ko2(plain ? '그래픽' : f.ko), q: tidy(`${mood} ${adj} ${t} ${plain ? 'graphic' : f.en}`), m: f && !plain ? [`${t}@${f.e[3]}`] : [], o: uniq([tidy(`${adj || mood} ${t} ${plain ? 'graphic' : fs}`), tidy(`${adj || mood} ${noun}`), t]), must, s: [`icon:${t}`, `rawpixel:${mood ? mood + ' ' : ''}${t}`, ...(tk ? [`ko:${tk} ${f && !plain ? f.ko : '그래픽'}`] : []), ...(f?.ko === '로고' ? [`wkl:${t}`] : [])] };
+    const others = [...p.things.slice(1), ...(p.things[0] ? [] : p.words.slice(1))].slice(0, 2).map(x => ({ ko: x.ko, kq: hasKo(x.ko) ? `${x.ko} ${f?.ko || '그래픽'}` : '', q: tidy(`${x.en} ${fs}`), m: [], o: uniq([tidy(`${x.en} ${fs}`), x.en]), must: '!' + x.en, s: [`icon:${x.en}`, `rawpixel:${x.en}`] }));
+    return [main, ...others, ...rest.slice(0, 7).map(make)];
+  }
+  function aboutFeeling(p, round) {
+    const s = hash(p.text), fko = p.head ? p.head.ko : '그래픽', feel = [...p.forms, ...p.words, ...p.materials, ...p.subjects, ...p.moods].map(c => c.ko).find(hasKo) || '', L = (k, n) => { const l = makeLane(k, n, p); return { ko: l.to, kq: !hasKo(p.text) ? '' : tidy(k === 'era' || k === 'opposite' ? `${l.to} ${fko}` : k === 'odd' ? l.to : `${feel} ${l.to}`), q: l.q, m: l.m, o: l.o }; };
     if (round) return [L('era', s % 10 + round), L('material', s % 7 + round), L('field', s % 9 + round), L(round % 2 ? 'opposite' : 'odd', round - round % 2)];
     const f = p.head, fq = f ? f.en : 'graphic design', fm = f ? f.e[3] : 'print', main = L('main', 0);
-    main.ko = '말한 그대로';
+    main.ko = '말한 그대로'; main.kq = hasKo(p.text) && p.text.length <= 40 ? p.text : hasKo(p.text) ? tidy(`${feel} ${fko}`) : '';
     const near = [...p.forms, ...p.moods, ...p.materials, ...p.words, ...p.subjects].slice(0, 3)
-      .map(c => ({ ko: c.ko, q: tidy(`${c.en} ${fq}`), m: [`${W.museum[c.en] || c.en}@${fm}`], o: uniq([tidy(`${W.museum[c.en] || c.en} ${W.short[fq] || fq}`), c.en]) }));
+      .map(c => ({ ko: c.ko, kq: hasKo(p.text) ? `${c.ko} ${fko}` : '', q: tidy(`${c.en} ${fq}`), m: [`${W.museum[c.en] || c.en}@${fm}`], o: uniq([tidy(`${W.museum[c.en] || c.en} ${W.short[fq] || fq}`), c.en]) }));
     return [main, ...near, L('era', s % 10), L('material', s % 7), L('field', s % 9), L('odd', 0), L('era', s % 10 + 3)];
   }
+  const MEDIA = /^(logos?|posters?|graphics?|designs?|illustrations?|icons?|stickers?|patterns?|typography|lettering|flyers?|branding|brand|identity|packaging|package|covers?|album|book|magazine|editorial|layout|prints?|characters?|web|website|ui|art|drawings?|photography|photo|aesthetic|style|modern|minimal|retro|vintage|experimental|abstract|creative|contemporary)$/;
   const fromPhrase = q => {
-    const w = q.split(' '), hit = W.types.find(([re]) => re.test(q)), idea = hit ? w.filter(x => !hit[0].test(x) && x !== 'design').join(' ') : '';
-    return { ko: '', q, m: [hit ? `${idea}@${hit[1]}` : q], o: uniq([w.filter(x => x !== 'design').slice(0, 3).join(' ') || q, w.slice(0, 2).join(' ')]) };
+    const w = q.split(' '), hit = W.types.find(([re]) => re.test(q)), idea = w.filter(x => !MEDIA.test(x)), it = idea.join(' '), drawn = /logo|icon|illustration|character|graphic|sticker|mascot|cartoon/.test(q);
+    return { ko: '', q, m: [hit ? `${it || w[0]}@${hit[1]}` : q], o: uniq([w.filter(x => x !== 'design').slice(0, 3).join(' ') || q, it && idea.length < w.length ? idea.slice(0, 2).join(' ') : w.slice(0, 2).join(' ')]), must: (idea.length ? idea : w).join(' '), s: drawn && idea.length && idea.length < 3 ? [`icon:${it}`, `rawpixel:${it} illustration`] : [] };
   };
   const dedupe = (ks, have = []) => { const seen = new Set(have.map(k => k.q)); return ks.filter(k => k.q && !seen.has(k.q) && seen.add(k.q)); };
 
@@ -198,21 +215,15 @@
     'V&A': async (q, p) => { // '개념@종류': 종류가 맞는 물건만 남긴다
       const [idea, type] = q.includes('@') ? q.split('@') : [q, ''], url = o => 'https://api.vam.ac.uk/v2/objects/search?' + new URLSearchParams({ images_exist: 1, page_size: 45, page: p, ...o });
       const d = await getJSON(url(type && !idea ? { q_object_type: type } : { q: `${idea} ${type}`.trim() }));
-      if (type) {
-        const is = r => (r.objectType || '').toLowerCase().includes(type.split(' ').at(-1).replace(/s$/, ''));
-        d.records = (d.records || []).filter(is);
-        if (idea && d.records.length < 10) { const e = await getJSON(url({ q_object_type: type })); d.records.push(...(e.records || []).filter(is).slice(0, 14)); }
-      } else { // 설명문에만 나오는 낱말은 믿지 않는다
-        const ws = idea.toLowerCase().split(/\s+/).filter(w => w.length > 2).map(w => w.slice(0, 6));
-        d.records = (d.records || []).filter(r => { const t = `${r._primaryTitle} ${r.objectType} ${r._primaryMaker?.name}`.toLowerCase(); return ws.some(w => t.includes(w)); });
-      }
+      if (type) { const n = type.split(' ').at(-1).replace(/s$/, ''); d.records = (d.records || []).filter(r => (r.objectType || '').toLowerCase().includes(n)); }
+      else d.records = (d.records || []).filter(r => hit(`${r._primaryTitle} ${r.objectType} ${r._primaryMaker?.name}`, idea));
       return (d.records || []).filter(r => r._primaryImageId).map(r => {
         const b = https(r._images?._iiif_image_base_url) || `https://framemark.vam.ac.uk/collections/${r._primaryImageId}/`;
         return { id: 'va-' + r.systemNumber, src: b + 'full/!400,600/0/default.jpg', big: b + 'full/!1000,1000/0/default.jpg', small: b + 'full/!120,120/0/default.jpg', title: r._primaryTitle || r.objectType || no, kind: r.objectType || '', maker: r._primaryMaker?.name || '', date: r._primaryDate || '', page: 'https://collections.vam.ac.uk/item/' + r.systemNumber + '/', source: 'V&A', license: '© Victoria and Albert Museum' };
       });
     },
     'Openverse': async (q, p) => { // 로그인 없이는 한 번에 20장까지
-      const d = await getJSON('https://api.openverse.org/v1/images/?' + new URLSearchParams({ q, page_size: 20, page: p }), 20000);
+      const d = await getJSON('https://api.openverse.org/v1/images/?' + new URLSearchParams({ page_size: 20, page: p, ...(/^(rawpixel|svgsilh):/.test(q) ? { source: q.split(':')[0], q: q.split(':')[1] } : { q: q.replace(/^ko:/, '') }) }), 20000);
       return (d.results || []).map(r => ({ id: 'ov-' + r.id, src: https(r.thumbnail) || https(r.url), big: https(r.url), title: r.title || no, tags: (r.tags || []).slice(0, 12).map(t => t.name), maker: r.creator || '', date: '', page: https(r.foreign_landing_url), source: 'Openverse' + (r.source ? ` (${r.source})` : ''), license: r.license ? ('CC ' + r.license + ' ' + (r.license_version || '')).toUpperCase().trim() : '', w: r.width, h: r.height }));
     },
     '클리블랜드 미술관': async (q, p) => {
@@ -220,11 +231,25 @@
       return (d.data || []).filter(r => r.images?.web?.url).map(r => ({ id: 'cm-' + r.id, src: https(r.images.web.url), big: https(r.images.web.url), title: r.title || no, kind: r.type || '', maker: (r.creators?.[0]?.description || '').replace(/\s*\(.*/, ''), date: r.creation_date || '', page: https(r.url), source: '클리블랜드 미술관', license: r.share_license_status === 'CC0' ? 'CC0' : '저작권 확인 필요', w: +r.images.web.width, h: +r.images.web.height }));
     },
     'Wikimedia': async (q, p) => {
-      const d = await getJSON('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: q.split(' ').slice(0, 2).map(w => 'intitle:' + w).join(' ') + ' filetype:bitmap', gsrnamespace: 6, gsrlimit: 20, gsroffset: (p - 1) * 20, prop: 'imageinfo', iiprop: 'url|extmetadata|size', iiurlwidth: 500, format: 'json', formatversion: 2, origin: '*' }));
-      return (d.query?.pages || []).filter(x => x.imageinfo?.[0]?.thumburl).map(x => { const i = x.imageinfo[0], m = i.extmetadata || {}, t = s => (s || '').replace(/<[^>]+>/g, '').trim(); return { id: 'wc-' + x.pageid, src: https(i.thumburl), big: https(i.thumburl), title: x.title.replace(/^File:|\.\w+$/g, ''), maker: t(m.Artist?.value).slice(0, 80), date: '', page: https(i.descriptionurl), source: 'Wikimedia', license: t(m.LicenseShortName?.value), w: i.width, h: i.height }; });
+      const d = await getJSON('https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: /^wkd:/.test(q) ? q.slice(4).split(' ').map(w => 'intitle:' + w).join(' ') + ' filetype:drawing' : /^wkl:/.test(q) ? q.slice(4).split(' ').map(w => 'intitle:' + w).join(' ') + ' intitle:logo' : q.split(' ').slice(0, 2).map(w => 'intitle:' + w).join(' ') + ' filetype:bitmap', gsrnamespace: 6, gsrlimit: 20, gsroffset: (p - 1) * 20, prop: 'imageinfo', iiprop: 'url|extmetadata|size', iiurlwidth: 500, format: 'json', formatversion: 2, origin: '*' }));
+      return (d.query?.pages || []).filter(x => x.imageinfo?.[0]?.thumburl && !/\b(maps?|flag|locator|diagram|areas?|production|traffic|orbital|camouflage|signature|autograph|chart|graph|statistics|distribution)\b/i.test(x.title)).map(x => { const i = x.imageinfo[0], m = i.extmetadata || {}, t = s => (s || '').replace(/<[^>]+>/g, '').trim(); return { id: 'wc-' + x.pageid, src: https(i.thumburl), big: https(i.thumburl), title: x.title.replace(/^File:|\.\w+$/g, ''), maker: t(m.Artist?.value).slice(0, 80), date: '', page: https(i.descriptionurl), source: 'Wikimedia', license: t(m.LicenseShortName?.value), w: i.width, h: i.height }; });
     }
   };
-  const LAST = { 'V&A': 8, 'Openverse': 3, '클리블랜드 미술관': 4, 'Wikimedia': 5 };
+  API['Iconify'] = async (q, p) => { // 요즘 벡터 그래픽과 이모지. 색이 있는 것과 한 색인 것을 나눠 쓴다
+    const [mode, word] = q.split(':'), need = word.split(' ').at(-1);
+    const d = await getJSON('https://api.iconify.design/search?' + new URLSearchParams({ query: need, limit: 200 })), skip = /^(logos|thesvg|selfhst|devicon|simple-icons|vscode-icons|cib|cbi|skill-icons|material-icon-theme|arcticons)/;
+    const all = (d.icons || []).map(i => { const [set, name] = i.split(':'); return { i, set, name, c: d.collections?.[set] || {} }; })
+      .filter(x => !skip.test(x.set) && x.name.split('-').some(t => t === need || t === need + 's') && (mode === 'icon') === !!x.c.palette);
+    const seen = {}, pick = all.filter(x => (seen[x.set] = (seen[x.set] || 0) + 1) <= (mode === 'icon' ? 4 : 2)).slice((p - 1) * 24, p * 24);
+    return pick.map(x => ({ id: 'ic-' + x.i, src: `https://api.iconify.design/${x.set}/${x.name}.svg?height=400`, big: '', title: x.name.replace(/-/g, ' '), kind: 'icon', maker: x.c.author?.name || '', date: '', page: `https://icon-sets.iconify.design/${x.set}/${x.name}/`, source: 'Iconify ' + (x.c.name || x.set), license: x.c.license?.title || '', w: 1, h: 1, art: mode }));
+  };
+  // 낱말이 정말 들어 있는지. duck은 ducks, duckling과는 맞고 duckdb와는 안 맞는다
+  const hit = (text, words) => words.toLowerCase().split(/[\s-]+/).filter(w => w.length > 1 || hasKo(w)).some(w => hasKo(w) ? text.includes(w) : new RegExp('\\b' + w.replace(/[^a-z0-9]/g, '').replace(/(ies|y|es|e|s)$/, m => w.length > 4 ? '' : m) + '(s|es|y|ies|e|ling|lings|ing|ed|ar|al)?\\b', 'i').test(text));
+  const isOld = x => { // 1890년 이전 물건
+    const t = `${x.date || ''} ${x.title} ${(x.tags || []).join(' ')}`, y = (t.match(/\b1\d{3}\b/g) || []).map(Number).filter(n => n > 1000 && n < 1990), c = t.match(/\b(\d{1,2})(st|nd|rd|th)[ -]century/i);
+    return (y.length && Math.min(...y) < 1890) || (c && +c[1] <= 19) || /\b(medieval|ancient|antique|roman|egyptian|renaissance|byzantine|biblical|naturalist'?s? miscellany)\b/i.test(t);
+  };
+  const LAST = { 'Iconify': 3,  'V&A': 8, 'Openverse': 3, '클리블랜드 미술관': 4, 'Wikimedia': 5 };
   const memo = new Map();
   const ask = (name, q, p = 1) => {
     const key = name + p + q;
@@ -232,7 +257,7 @@
     return memo.get(key);
   };
 
-  const LINKS = [['Pinterest', q => 'https://www.pinterest.com/search/pins/?q=' + encodeURIComponent(q)], ['Behance', q => 'https://www.behance.net/search/projects?search=' + encodeURIComponent(q)], ['Google 이미지', q => 'https://www.google.com/search?udm=2&q=' + encodeURIComponent(q)]];
+  const LINKS = [['Pinterest', q => 'https://www.pinterest.com/search/pins/?q=' + encodeURIComponent(q)], ['Behance', q => 'https://www.behance.net/search/projects?search=' + encodeURIComponent(q)], ['Google', q => 'https://www.google.com/search?udm=2&q=' + encodeURIComponent(q)]];
 
   /* ---------- 4. 화면 ---------- */
   let toastT;
@@ -276,26 +301,28 @@
   let typeT;
   $('ask').addEventListener('input', e => {
     grow(e.target); clearTimeout(typeT);
-    typeT = setTimeout(() => { const t = e.target.value.trim(); if (!t) return fillMark(START_MARK); fillMark(uniq(plan(t).keys.slice(0, 6).map(k => k.m[0]))); }, 700);
+    typeT = setTimeout(() => { const t = e.target.value.trim(); if (!t) return fillMark(START_MARK); fillMark(uniq(plan(t).keys.slice(0, 8).map(k => k.m[0]).filter(Boolean))); }, 700);
   });
 
   // 넣은 글 → 제목과 검색어
   function plan(text) {
-    const { phrases, rest } = pickPhrases(text);
+    const { phrases, rest, koItems } = pickPhrases(text);
     const idea = phrases.length ? rest.replace(/\s+/g, ' ').slice(0, 400) : text, talk = phrases.length >= 3, p = read(talk || !idea ? phrases.join(' ') : idea, new Set(), dict);
     const korean = /[가-힣]/.test(idea), known = p.chips.some(c => !c.out);
+    const each = koItems.map(t => { const q = read(t, new Set(), dict), k = suggest(q)[0]; return k && q.chips.some(c => c.en) ? { ...k, ko: '', kq: t } : null; }).filter(Boolean);
     let keys = phrases.map(fromPhrase);
-    if (!phrases.length) keys = suggest(p);
+    if (each.length) { keys = [...each, ...keys]; if (keys.length < 5) keys = keys.concat(suggest(p).slice(1, 6)); }
+    else if (!phrases.length) keys = suggest(p);
     else if (keys.length < 4 && korean && known && idea.length < 200) keys = keys.concat(suggest(p).slice(0, 7 - keys.length));
     else if (keys.length < 5) { const all = read(phrases.join(' '), new Set(), dict); keys = keys.concat(suggest(all).slice(-4)); }
     const short = text.length <= 70 && !text.includes('\n');
     const first = text.split(/\n/).map(l => l.trim()).find(l => l.length > 3 && /^[가-힣]/.test(l) && !/[A-Za-z]{3}/.test(l) && !/검색|키워드|추천|콘셉트예요|좋아요|정리/.test(l)) || '';
     const title = !phrases.length || short ? text : first && first.length <= 60 ? first : phrases.slice(0, 3).join(', ');
-    return { title: title.slice(0, 120), keys: dedupe(keys).slice(0, 12), out: uniq(p.out.flatMap(o => W.excludeTitles[o.en] || [o.en])), outKo: p.out.map(o => o.ko), pending: phrases.length > 4 ? [] : p.pending, p };
+    return { title: title.slice(0, 120), keys: dedupe(keys).slice(0, 12), out: uniq(p.out.flatMap(o => W.excludeTitles[o.en] || [o.en])), outKo: p.out.map(o => o.ko), pending: phrases.length > 4 && !koItems.length ? [] : uniq([...p.pending, ...koItems.flatMap(t => read(t, new Set(), dict).pending)]).slice(0, 8), p };
   }
 
   const B = { title: '', keys: [], out: [], outKo: [], depth: 1, solo: -1, items: [], ids: new Set(), cols: [], want: 0, run: 0, round: 0, busy: false, p: null };
-  let size = store.get('moodive-size', 1);
+  let size = store.get('moodive-size', 1), old = store.get('moodive-old', false);
   const WIDTH = [300, 205, 128];
 
   async function dive(text) {
@@ -309,7 +336,7 @@
     store.set('moodive-recent', [r.title, ...store.get('moodive-recent', []).filter(x => x !== r.title)].slice(0, 5));
     open({ ...r, depth: 1 }, true);
   }
-  const pack = () => '#board?' + new URLSearchParams({ t: B.title, d: B.depth, k: JSON.stringify(B.keys.map(k => [k.ko, k.q, k.m.join('|'), (k.o || []).join('|')])), ...(B.out.length ? { x: B.out.join('|'), xk: B.outKo.join('|') } : {}) });
+  const pack = () => '#board?' + new URLSearchParams({ t: B.title, d: B.depth, k: JSON.stringify(B.keys.map(k => [k.ko, k.q, k.m.join('|'), (k.o || []).join('|'), k.must || '', (k.s || []).join('|'), k.kq || ''])), ...(B.out.length ? { x: B.out.join('|'), xk: B.outKo.join('|') } : {}) });
   const save = push => history[push ? 'pushState' : 'replaceState'](null, '', pack());
 
   function open(r, push) {
@@ -322,54 +349,63 @@
     drawKeys(); layout(); scrollTo(0, 0); more();
   }
   function addKeys(ks) {
-    for (const k of dedupe(ks, B.keys)) { const n = B.keys.length, c = COLORS[n % COLORS.length]; B.keys.push({ ...k, n, c: c[0], t: c[1] ? '#f4f5f5' : '#1c1820', queue: [], page: 0, count: 0, end: false, fail: 0 }); }
+    for (const k of dedupe(ks, B.keys)) { const n = B.keys.length, c = COLORS[n % COLORS.length]; B.keys.push({ ...k, n, c: c[0], t: c[1] ? '#f4f5f5' : '#1c1820', queue: {}, page: 0, count: 0, end: false, fail: 0 }); }
   }
 
   // 한 검색어의 다음 쪽을 모든 출처에서 가져와 줄을 세운다
   async function fetchKey(k) {
     const run = B.run, p = ++k.page;
-    const push = list => {
-      if (run !== B.run || !B.keys.includes(k)) return;
+    const must = (k.must || (k.o?.[0] && !k.s ? k.o[0] : '')), strict = must[0] === '!', need = must.replace('!', '');
+    const push = (list, from) => {
+      let n = 0; if (run !== B.run || !B.keys.includes(k)) return 0;
       for (const x of list) {
         const sig = x.title.toLowerCase() + '|' + x.maker, words = (x.title + ' ' + (x.kind || '') + ' ' + (x.tags || []).join(' ')).toLowerCase();
-        if (B.ids.has(x.id) || (x.title.length > 12 && B.ids.has(sig)) || B.out.some(b => words.includes(b)) || W.block.test(words)) continue;
-        B.ids.add(x.id); B.ids.add(sig); k.queue.push(x); k.count++;
+        if (B.ids.has(x.id) || ((x.title.length > 12 || /rawpixel/.test(x.source)) && B.ids.has(sig)) || B.out.some(b => words.includes(b)) || W.block.test(words) || (!old && isOld(x)) || (need && (strict || from !== 'V&A') && !hit(strict && from === 'Openverse' && !/rawpixel/.test(x.source) ? x.title : words, need))) continue;
+        B.ids.add(x.id); B.ids.add(sig); (k.queue[from] ||= []).push(x); k.count++; n++;
       }
-      drawCounts(); pour();
+      drawCounts(); pour(); return n;
     };
     let dead = 0, fresh = 0;
     await Promise.all(Object.keys(API).map(async name => {
       if (p > LAST[name]) return;
-      const qs = name === 'Openverse' ? (k.o || k.m).slice(0, 2) : name === 'V&A' ? k.m : (k.o || k.m).slice(0, 1);
-      try { let n = 0; for (const q of qs) { const r = await ask(name, q, p); n += r.length; push(r); if (n >= 8) break; } fresh += n; } catch { dead++; }
+      const extra = (k.s || []).filter(q => /^(icon|mono):/.test(q) ? name === 'Iconify' : /^wk/.test(q) ? name === 'Wikimedia' : /^(rawpixel|svgsilh|ko):/.test(q) && name === 'Openverse');
+      const qs = name === 'Iconify' ? [] : name === 'Openverse' ? (k.o || k.m).slice(0, 3) : name === 'V&A' ? k.m : old ? (k.o || k.m).slice(0, 1) : [];
+      let n = 0;
+      await Promise.all([...extra.map(async q => { try { const r = await ask(name, q, p); n += r.length; push(r, name); } catch { dead += .5; } }), (async () => {
+        try { let got = 0; for (const q of qs) { const r = await ask(name, q, p); n += r.length; got += push(r, name); if (got >= 8) break; } } catch { dead++; }
+      })()]);
+      fresh += n;
     }));
     if (run !== B.run) return;
     k.fail = dead; if (!fresh) k.end = true;
   }
+  const left = k => Object.values(k.queue).reduce((a, l) => a + l.length, 0);
+  const next = k => { const names = Object.keys(k.queue).filter(n => k.queue[n].length); if (!names.length) return null; k.turn = (k.turn || 0) + 1; return k.queue[names[k.turn % names.length]].shift(); };
   const live = () => B.keys.filter(k => B.solo < 0 || k.n === B.solo);
   async function more() {
     B.want += B.cols.length * (size === 2 ? 14 : size ? 9 : 6); pour();
     if (B.busy) return;
     B.busy = true; const run = B.run; tail();
     for (let i = 0; i < 4 && run === B.run; i++) {
-      if (live().reduce((a, k) => a + k.queue.length, 0) + shown() >= B.want) break;
+      if (live().reduce((a, k) => a + left(k), 0) + shown() >= B.want) break;
       let todo = live().filter(k => !k.end && k.page < 8);
-      if (!todo.length) { if (B.solo >= 0 || B.round >= 3 || B.keys.every(k => k.fail > 3)) break; widen(); todo = live().filter(k => !k.page); if (!todo.length) break; }
-      await Promise.all(todo.map(fetchKey)); pour();
+      if (!todo.length) { if (B.solo >= 0 || B.round >= 3 || B.keys.every(k => k.fail > 2)) break; widen(); todo = live().filter(k => !k.page); if (!todo.length) break; }
+      await Promise.all(todo.map(fetchKey)); if (run === B.run) doPour(true);
     }
     if (run !== B.run) return;
     B.busy = false; tail();
   }
+  function restart() { B.run++; B.busy = false; B.items = []; B.ids = new Set(); B.want = 0; B.keys.forEach(k => Object.assign(k, { queue: {}, page: 0, count: 0, end: false, fail: 0 })); drawKeys(); layout(); more(); }
   function widen() { const b = B.keys.length; while (B.keys.length === b && B.round < 12) addKeys(suggest(B.p, ++B.round)); if (B.keys.length > b) { drawKeys(); save(); } }
   const shown = () => B.items.filter(x => B.solo < 0 || x.k === B.solo).length;
 
   // 검색어를 번갈아 섞어 가장 짧은 줄부터 채운다
   let pourT = 0;
   function pour() { if (!pourT) pourT = setTimeout(() => { pourT = 0; doPour(); }, 90); }
-  function doPour() {
+  function doPour(all) {
     if (shown()) B.cols.forEach(c => { c.y = c.el.offsetHeight / (c.el.clientWidth || 1); }); // 실제 높이로 줄 맞추기
-    let room = B.want - shown(); const ks = live();
-    while (room > 0) { let moved = 0; for (const k of ks) { const x = k.queue.shift(); if (!x) continue; moved++; const it = { x, k: k.n }; B.items.push(it); place(it); if (--room <= 0) break; } if (!moved) break; }
+    let room = B.want - shown(); const ks = live(), count = n => B.items.filter(i => i.k === n).length, cap = all || B.solo >= 0 ? Infinity : Math.ceil(B.want / B.keys.length * 1.5); // 한 검색어가 화면을 독차지하지 않게
+    while (room > 0) { let moved = 0; for (const k of ks) { if (cap < Infinity && count(k.n) >= cap) continue; const x = next(k); if (!x) continue; moved++; const it = { x, k: k.n }; B.items.push(it); place(it); if (--room <= 0) break; } if (!moved) break; }
     if (shown()) document.querySelectorAll('.ghost').forEach(g => g.remove());
   }
   function place(it) {
@@ -381,22 +417,27 @@
     wall.style.setProperty('--g', g + 'px');
     B.cols = Array.from({ length: n }, () => ({ el: h('div', { class: 'col' }), y: 0 }));
     wall.replaceChildren(...B.cols.map(c => c.el));
+    const cw = (innerWidth - g * (n + 1)) / n;
+    if (B.solo < 0) saved.filter(x => x.mood === B.title && (x.type === 'pin' || x.type === 'behance')).forEach((x, i) => {
+      const pin = x.type === 'pin', w = pin ? 236 : 404, t = pin ? 400 : 316, c = B.cols[i % n];
+      c.el.append(h('figure', { class: 'tile mine' }, h('iframe', { src: pin ? `https://assets.pinterest.com/ext/embed.html?id=${x.pid}` : `https://www.behance.net/embed/project/${x.pid}?ilo0=1`, title: x.title, loading: 'lazy', style: `width:${w}px;height:${t}px;zoom:${cw / w}` }))); c.y += t / w;
+    });
     const list = B.items.filter(x => B.solo < 0 || x.k === B.solo);
     list.forEach(place);
     if (!list.length) B.cols.forEach((c, i) => [0, 1, 2].forEach(j => c.el.append(h('div', { class: 'ghost', style: `aspect-ratio:1/${[1.3, .8, 1.5, 1, .7][(i * 2 + j) % 5]}` }))));
   }
   function tile(x, k) {
-    const el = h('figure', { class: 'tile', 'data-id': x.id },
+    const el = h('figure', { class: 'tile' + (x.art ? ' ' + x.art : ''), 'data-id': x.id, style: k && `--c:${k.c}` },
       h('button', { type: 'button', class: 'pic', 'aria-label': `${x.title} 크게 보기`, onclick: () => detail(x, k) },
-        h('img', { src: x.src, alt: x.title, loading: 'lazy', decoding: 'async', style: `aspect-ratio:${x.w && x.h ? Math.min(Math.max(x.w / x.h, .45), 2.5) : '1/1.2'}`, onload: e => { if (!(x.w && x.h)) e.target.style.aspectRatio = 'auto'; }, onerror: () => el.remove() })),
-      k && h('span', { class: 'tag', style: `--c:${k.c};--t:${k.t}`, 'aria-hidden': 'true' }, k.q),
+        h('img', { src: x.art === 'mono' && k ? x.src + '&color=' + encodeURIComponent(k.t) : x.src, alt: x.title, loading: 'lazy', decoding: 'async', style: `aspect-ratio:${x.w && x.h ? Math.min(Math.max(x.w / x.h, .45), 2.5) : '1/1.2'}`, onload: e => { if (!(x.w && x.h)) e.target.style.aspectRatio = 'auto'; }, onerror: () => el.remove() })),
+      k && h('span', { class: 'tag', style: `--c:${k.c};--t:${k.t}`, 'aria-hidden': 'true' }, k.kq || k.q),
       h('button', { type: 'button', class: 'keep', 'aria-pressed': String(has(x.id)), onclick: () => has(x.id) ? take(x.id) : put(x, k) }, has(x.id) ? '담음' : '담기'));
     return el;
   }
 
   function drawKeys() {
     const add = h('form', { class: 'key-add', onsubmit: e => { e.preventDefault(); const v = e.target.k.value.trim(); if (v) addTyped(v); } }, h('label', { class: 'sr', for: 'keyAdd' }, '검색어 더하기'), h('input', { id: 'keyAdd', name: 'k', maxlength: 80, placeholder: '+ 검색어', autocomplete: 'off' }));
-    const block = k => h('button', { type: 'button', class: 'key', 'data-n': k.n, style: `--c:${k.c};--t:${k.t}`, 'aria-pressed': String(B.solo === k.n), title: '이 검색어만 보기', onclick: () => solo(k.n) }, h('span', { lang: 'en' }, k.q), h('sup', {}));
+    const block = k => h('button', { type: 'button', class: 'key', 'data-n': k.n, style: `--c:${k.c};--t:${k.t}`, 'aria-pressed': String(B.solo === k.n), title: '이 검색어만 보기', onclick: () => solo(k.n) }, k.kq && h('span', {}, k.kq), h('span', { lang: 'en', class: k.kq ? 'en' : '' }, k.q), h('sup', {}));
     $('slim').replaceChildren(...B.keys.map(block));
     $('keys').replaceChildren(...B.keys.map(block), add,
       h('button', { type: 'button', class: 'key-more', onclick: () => { widen(); B.want = Math.max(B.want, shown()); more(); toast('다른 분야, 시대, 재료의 검색어를 더했어요.'); } }, '더 넓게'));
@@ -406,41 +447,45 @@
     document.body.dataset.depth = Math.min(B.depth, 5);
     drawCounts(); drawLine();
   }
-  function drawCounts() { document.querySelectorAll('.key').forEach(b => { const k = B.keys.find(x => x.n === +b.dataset.n); if (k) b.querySelector('sup').textContent = [k.ko, k.count || ''].filter(Boolean).join(' '); }); }
+  function drawCounts() { document.querySelectorAll('.key').forEach(b => { const k = B.keys.find(x => x.n === +b.dataset.n); if (k) b.querySelector('sup').textContent = [k.kq ? '' : k.ko, k.count || ''].filter(Boolean).join(' '); }); }
   function drawLine() {
-    const k = B.keys.find(x => x.n === B.solo);
+    const k = B.keys.find(x => x.n === B.solo), on = k || B.keys[0];
+    const oldies = h('button', { type: 'button', class: 'old', 'aria-pressed': String(old), onclick: () => { old = !old; store.set('moodive-old', old); restart(); } }, old ? '옛 유물 빼기' : '옛 유물도 보기');
     const sizes = h('span', { class: 'size', role: 'group', 'aria-label': '이미지 크기' }, ...['크게', '보통', '빽빽하게'].map((t, i) => h('button', { type: 'button', 'aria-pressed': String(i === size), onclick: () => { size = i; store.set('moodive-size', i); layout(); drawLine(); if (shown() < B.cols.length * 6) more(); } }, t)));
-    $('line').replaceChildren(...(k ? [
-      ...LINKS.map(([n, u]) => h('a', { href: u(k.q), target: '_blank', rel: 'noopener noreferrer', onclick: () => { lastKey = k; } }, `${n}에서 보기`)),
-      h('button', { type: 'button', onclick: () => edit(k) }, '검색어 고치기'), h('button', { type: 'button', onclick: () => dropKey(k) }, '이 검색어 빼기'), h('button', { type: 'button', onclick: () => solo(k.n) }, '전체 보기')
-    ] : [h('button', { type: 'button', onclick: openAll }, `검색어 ${B.keys.length}개를 Pinterest에서 한 번에 열기`), h('button', { type: 'button', onclick: () => copy(B.keys.map(k => k.q).join('\n'), '검색어를 모두 복사했어요.') }, '검색어 모두 복사'), h('span', {}, '검색어를 누르면 그 이미지만 볼 수 있어요.')]), sizes);
+    const go = q => h('p', { class: 'go' }, h('b', {}, q), ...LINKS.map(([n, u], i) => h('a', { href: u(q), target: '_blank', rel: 'noopener noreferrer', class: i ? '' : 'pin', onclick: () => { lastKey = on; } }, n)));
+    const nk = B.keys.filter(x => x.kq).length;
+    $('line').replaceChildren(h('div', { class: 'gos' }, on.kq && go(on.kq), go(on.q)), h('div', { class: 'acts' },
+      ...(k ? [h('button', { type: 'button', onclick: () => edit(k) }, '검색어 고치기'), h('button', { type: 'button', onclick: () => dropKey(k) }, '이 검색어 빼기'), h('button', { type: 'button', onclick: () => solo(k.n) }, '전체 보기')]
+        : [nk && h('button', { type: 'button', onclick: () => openAll('kq') }, `한글 ${nk}개 Pinterest에 모두 열기`), h('button', { type: 'button', onclick: () => openAll('q') }, `영어 ${B.keys.length}개 모두 열기`), h('button', { type: 'button', onclick: () => copy(B.keys.flatMap(k => [k.kq, k.q]).filter(Boolean).join('\n'), '한글과 영어 검색어를 모두 복사했어요.') }, '검색어 모두 복사')].filter(Boolean)),
+      h('button', { type: 'button', onclick: () => openPaste('') }, '찾은 핀 붙여 넣기'), oldies, sizes));
   }
   let lastKey = null;
-  function openAll() {
-    let n = 0; for (const k of B.keys) { const w = window.open(LINKS[0][1](k.q), '_blank'); if (w) { try { w.opener = null; } catch { /* 이미 다른 주소 */ } n++; } }
-    if (n < B.keys.length) toast(`${n}개만 열렸어요. 주소창 오른쪽의 팝업 차단을 허용하고 다시 눌러 주세요.`);
+  function openAll(lang) {
+    const qs = uniq(B.keys.map(k => k[lang])); let n = 0;
+    for (const q of qs) { const w = window.open(LINKS[0][1](q), '_blank'); if (w) { try { w.opener = null; } catch { /* 이미 다른 주소 */ } n++; } }
+    if (n < qs.length) toast(`${n}개만 열렸어요. 주소창 오른쪽의 팝업 차단을 허용하고 다시 눌러 주세요.`);
   }
   function solo(n) { B.solo = B.solo === n ? -1 : n; drawKeys(); layout(); B.want = shown(); scrollTo({ top: 0 }); more(); }
-  async function typed(v) { if (/[가-힣]/.test(v)) { let p = read(v, new Set(), dict); if (p.pending.length) { await translateMissing(p.pending, dict); p = read(v, new Set(), dict); } const en = p.chips.map(c => c.en).filter(Boolean).join(' '); if (!en) return null; return { ...fromPhrase(tidy(en)), ko: v.slice(0, 14) }; } return fromPhrase(v.toLowerCase().replace(/\s+/g, ' ')); }
+  async function typed(v) { if (/[가-힣]/.test(v)) { let p = read(v, new Set(), dict); if (p.pending.length) { await translateMissing(p.pending, dict); p = read(v, new Set(), dict); } const en = p.chips.map(c => c.en).filter(Boolean).join(' '); if (!en) return null; return { ...suggest(p)[0], ko: '', kq: v }; } return fromPhrase(v.toLowerCase().replace(/\s+/g, ' ')); }
   async function addTyped(v) { const k = await typed(v); if (!k) return toast('번역하지 못했어요. 영어로 적어 주세요.'); const b = B.keys.length; addKeys([k]); if (B.keys.length === b) return toast('이미 있는 검색어예요.'); B.solo = -1; drawKeys(); save(); solo(B.keys.at(-1).n); $('keyAdd')?.focus(); }
   function dropKey(k) { if (B.keys.length < 2) return toast('검색어는 하나 이상 있어야 해요.'); B.keys = B.keys.filter(x => x !== k); B.items = B.items.filter(i => i.k !== k.n); B.solo = -1; drawKeys(); layout(); save(); B.want = shown(); more(); }
   function edit(k) {
-    const b = $('keys').querySelector(`.key[data-n="${k.n}"]`), i = h('input', { value: k.q, maxlength: 80, 'aria-label': '검색어 고치기', class: 'key', style: `--c:${k.c};--t:${k.t};width:${k.q.length * .62 + 3}em` });
-    let done; const end = async ok => { if (done) return; done = 1; const v = i.value.trim(); if (!ok || !v || v === k.q) return drawKeys(); const t = await typed(v); if (!t) { toast('번역하지 못했어요. 영어로 적어 주세요.'); return drawKeys(); } B.items = B.items.filter(x => x.k !== k.n); Object.assign(k, t, { queue: [], page: 0, count: 0, end: false }); B.run++; B.busy = false; drawKeys(); layout(); save(); B.want = 0; more(); };
+    const b = $('keys').querySelector(`.key[data-n="${k.n}"]`), i = h('input', { value: k.kq || k.q, maxlength: 80, 'aria-label': '검색어 고치기', class: 'key', style: `--c:${k.c};--t:${k.t};width:${k.q.length * .62 + 3}em` });
+    let done; const end = async ok => { if (done) return; done = 1; const v = i.value.trim(); if (!ok || !v || v === (k.kq || k.q)) return drawKeys(); const t = await typed(v); if (!t) { toast('번역하지 못했어요. 영어로 적어 주세요.'); return drawKeys(); } B.items = B.items.filter(x => x.k !== k.n); Object.assign(k, { kq: '', s: [], must: '' }, t, { queue: {}, page: 0, count: 0, end: false }); B.run++; B.busy = false; drawKeys(); layout(); save(); B.want = 0; more(); };
     i.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) end(true); if (e.key === 'Escape') end(false); }); i.addEventListener('blur', () => end(true));
     b.replaceWith(i); i.focus(); i.select();
   }
   function tail() {
     const n = shown(), t = $('tail');
     if (B.busy) return t.replaceChildren(n ? '더 깊이 내려가는 중' : '이미지를 모으는 중');
-    const more = live().some(k => k.queue.length || (!k.end && k.page < 8)) || (B.solo < 0 && B.round < 3 && !B.keys.every(k => k.fail > 3));
+    const more = live().some(k => left(k) || (!k.end && k.page < 8)) || (B.solo < 0 && B.round < 3 && !B.keys.every(k => k.fail > 2));
     if (n && more) return t.replaceChildren();
     const q = (B.keys.find(k => k.n === B.solo) || B.keys[0]).q, out = LINKS.slice(0, 2).map(([name, u]) => h('a', { href: u(q), target: '_blank', rel: 'noopener noreferrer' }, `${name}에서 이어 보기`));
     if (!n) document.querySelectorAll('.ghost').forEach(g => g.remove());
-    t.replaceChildren(h('p', {}, n ? '여기가 바닥이에요.' : live().every(k => k.fail > 3) ? '지금 이미지 출처에 연결되지 않아요.' : '이 검색어로는 이미지가 없어요. 검색어를 짧게 고쳐 보세요.'), ...out);
+    t.replaceChildren(h('p', {}, n ? '여기가 바닥이에요.' : live().every(k => k.fail > 2) ? '지금 이미지 출처에 연결되지 않아요.' : '이 검색어로는 이미지가 없어요. 검색어를 짧게 고쳐 보세요.'), ...out);
   }
   new IntersectionObserver(e => { if (e[0].isIntersecting && view === 'board' && shown() && !B.busy) more(); }, { rootMargin: '1200px' }).observe($('tail'));
-  addEventListener('scroll', () => { if (view === 'board' && !B.busy && shown() && document.documentElement.scrollHeight - scrollY - innerHeight < 1400) { const k = live(); if (k.some(x => x.queue.length || (!x.end && x.page < 8)) || (B.solo < 0 && B.round < 3)) more(); } }, { passive: true });
+  addEventListener('scroll', () => { if (view === 'board' && !B.busy && shown() && document.documentElement.scrollHeight - scrollY - innerHeight < 1400) { const k = live(); if (k.some(x => left(x) || (!x.end && x.page < 8)) || (B.solo < 0 && B.round < 3)) more(); } }, { passive: true });
   new IntersectionObserver(e => { $('slim').hidden = e[0].isIntersecting || e[0].boundingClientRect.top > 0; }).observe($('line'));
   let rw = innerWidth; addEventListener('resize', () => { if (Math.abs(innerWidth - rw) < 40) return; rw = innerWidth; if (view === 'board') layout(); if (view === 'home') { const s = markShape; drawMark(); if (s !== markShape) fillMark(START_MARK); } });
 
@@ -448,7 +493,7 @@
   let cur = null;
   function detail(x, k) {
     cur = { x, k }; const i = $('dImg'), s = saved.find(p => p.id === x.id);
-    i.src = x.src; i.alt = x.title; if (x.big && x.big !== x.src) { const b = new Image(); b.onload = () => { if (cur?.x === x) i.src = x.big; }; b.src = x.big; }
+    i.src = x.src; i.alt = x.title; i.classList.toggle('flat', !!x.art); if (x.big && x.big !== x.src) { const b = new Image(); b.onload = () => { if (cur?.x === x) i.src = x.big; }; b.src = x.big; }
     $('dTitle').textContent = x.title.length > 90 ? x.title.slice(0, 88) + '…' : x.title;
     $('dMeta').textContent = [x.maker, x.date, x.source, x.license].filter(Boolean).join(', ');
     $('dNote').value = s?.note || ''; $('dSave').textContent = s ? '메모 저장' : '담기';
@@ -481,7 +526,7 @@
     $('count').textContent = saved.length;
     document.querySelectorAll('.tile[data-id] .keep').forEach(b => { const on = has(b.parentElement.dataset.id); b.setAttribute('aria-pressed', String(on)); b.textContent = on ? '담음' : '담기'; });
   }
-  function put(x, k, note = '') { const { tags, small, ...y } = x; saved.unshift({ type: 'image', ...y, note, q: k?.q || '', mood: view === 'board' ? B.title : '링크로 담은 것' }); keep(); toast('담았어요.'); if (view === 'saved') drawSaved(); }
+  function put(x, k, note = '') { const { tags, small, ...y } = x; saved.unshift({ type: 'image', ...y, note, q: k ? [k.kq, k.q].filter(Boolean).join(' / ') : '', mood: view === 'board' ? B.title : '링크로 담은 것' }); keep(); toast('담았어요.'); if (view === 'saved') drawSaved(); }
   function take(id) { saved = saved.filter(x => x.id !== id); keep(); if (view === 'saved') drawSaved(); }
 
   function parseLink(raw) {
@@ -505,8 +550,15 @@
   }
   let pasteKey = null;
   function openPaste(url) { pasteKey = view === 'board' ? lastKey : null; $('pUrl').value = url; $('pNote').value = ''; $('pErr').textContent = ''; if (!$('paste').open) $('paste').showModal(); (url ? $('pNote') : $('pUrl')).focus(); }
-  $('pForm').addEventListener('submit', e => { e.preventDefault(); const r = parseLink($('pUrl').value); const err = r.err || (has(r.id) ? '이미 담은 링크예요.' : ''); $('pErr').textContent = err; if (err) return; put({ maker: '', license: '', ...r }, pasteKey, $('pNote').value.trim()); $('paste').close(); });
-  addEventListener('paste', e => { if (e.target.closest?.('input,textarea,dialog[open]')) return; const t = e.clipboardData?.getData('text')?.trim() || ''; if (/^https?:\/\/\S+$/.test(t)) { e.preventDefault(); openPaste(t); } });
+  $('pForm').addEventListener('submit', e => {
+    e.preventDefault(); const urls = uniq($('pUrl').value.match(/https?:\/\/\S+/g) || []), bad = []; let n = 0;
+    if (!urls.length) { $('pErr').textContent = '주소가 https://로 시작하는지 확인해 주세요.'; return; }
+    for (const u of urls) { const r = parseLink(u); if (r.err) bad.push([u, r.err]); else if (has(r.id)) bad.push([u, '이미 담은 링크예요.']); else { put({ maker: '', license: '', ...r }, pasteKey, $('pNote').value.trim()); n++; } }
+    if (n && view === 'board') { layout(); scrollTo(0, 0); }
+    if (bad.length) { $('pUrl').value = bad.map(b => b[0]).join('\n'); $('pErr').textContent = bad[0][1]; } else $('paste').close();
+    if (n) toast(`${n}개를 무드보드에 담았어요.`);
+  });
+  addEventListener('paste', e => { if (e.target.closest?.('input,textarea,dialog[open]')) return; const t = e.clipboardData?.getData('text')?.trim() || ''; if (/^(https?:\/\/\S+\s*)+$/.test(t)) { e.preventDefault(); openPaste(t); } });
   $('addLink').addEventListener('click', () => openPaste(''));
 
   let pinReady;
@@ -543,7 +595,7 @@
   $('pdf').addEventListener('click', () => print());
   let sure; $('empty').addEventListener('click', e => { const b = e.currentTarget; if (!saved.length) return; if (!sure) { b.textContent = `${saved.length}개 모두 지우기`; sure = setTimeout(() => { sure = 0; b.textContent = '비우기'; }, 3500); return; } clearTimeout(sure); sure = 0; b.textContent = '비우기'; saved = []; keep(); drawSaved(); });
   $('share').addEventListener('click', () => copy(location.href, view === 'board' ? '이 무드보드가 그대로 열리는 링크를 복사했어요.' : '주소를 복사했어요.'));
-  $('gpt').addEventListener('click', () => copy('지금까지 이야기한 콘셉트를 Pinterest와 Behance에서 찾을 수 있는 영어 검색어 10개로 정리해 줘. 형태, 분위기, 재료, 시대, 매체가 골고루 섞이게 하고, 한 검색어는 2~4단어로 써 줘. 설명 없이 한 줄에 하나씩만 적어 줘.', '복사했어요. ChatGPT에 붙여 넣고, 받은 답을 여기에 그대로 붙여 넣으세요.'));
+  $('gpt').addEventListener('click', () => copy('지금까지 이야기한 콘셉트를 Pinterest와 Behance에서 찾을 수 있는 검색어 10개로 정리해 줘. 형태, 분위기, 재료, 시대, 매체가 골고루 섞이게 하고, 한 검색어는 2~4단어로 써 줘. 한 줄에 하나씩, 한글과 영어를 번갈아 적고 설명은 빼 줘.', '복사했어요. ChatGPT에 붙여 넣고, 받은 답을 여기에 그대로 붙여 넣으세요.'));
 
   /* ---------- 화면 전환 ---------- */
   function show(v) {
@@ -561,7 +613,7 @@
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     if (name === 'board' && t) {
       if (B.keys.length && pack() === location.hash) { show('board'); drawKeys(); return; }
-      let ks = []; try { ks = JSON.parse(q.get('k') || '[]').slice(0, 40).filter(k => Array.isArray(k) && k[1]).map(([ko, a, m, o]) => ({ ko: String(ko || '').slice(0, 30), q: String(a).slice(0, 90), m: String(m || a).split('|').slice(0, 4), o: o ? String(o).split('|').slice(0, 3) : null })); } catch { /* 깨진 링크면 문장으로 다시 */ }
+      let ks = []; try { ks = JSON.parse(q.get('k') || '[]').slice(0, 40).filter(k => Array.isArray(k) && k[1]).map(([ko, a, m, o, must, x, kq]) => ({ kq: String(kq || '').slice(0, 60), must: String(must || '').slice(0, 60), s: String(x || '').split('|').filter(Boolean).slice(0, 4), ko: String(ko || '').slice(0, 30), q: String(a).slice(0, 90), m: String(m ?? a).split('|').filter(Boolean).slice(0, 4), o: o ? String(o).split('|').slice(0, 3) : null })); } catch { /* 깨진 링크면 문장으로 다시 */ }
       const s = k => (q.get(k) || '').split('|').filter(Boolean);
       open({ title: t, keys: ks.length ? ks : plan(t).keys, out: s('x'), outKo: s('xk'), depth: Math.max(1, +q.get('d') || 1) });
     } else if (name === 'go' && t) dive(t); else show(name === 'saved' ? 'saved' : 'home');

@@ -42,8 +42,8 @@ window.MD_WORDS = (() => {
     [/점묘|점들|망점|도트|\bdots?\b|\bhalftone\b/i, '점으로 된', 'dots halftone', ['beadwork', 'dice', 'constellation', 'ladybird', 'braille'], 'solid color blocks'],
     [/선으로|라인|줄무늬|스트라이프|\blines?\b|\bstripes?\b/i, '선으로 된', 'line stripes', ['zebra', 'ploughed field', 'railway tracks', 'awning', 'sheet music'], 'solid silhouette'],
     [/(?<![가-힣])별|반짝|빛나|\bstars?\b|\bsparkl\w*/i, '반짝이는', 'star sparkle', ['fireworks', 'comet', 'snowflake', 'chandelier', 'sequins'], 'matte shadow'],
-    [/꽃|식물|잎|덩굴|\bflower\w*|\bfloral\b|\bbotanical\b/i, '식물', 'botanical', ['pressed flowers', 'mushroom', 'coral', 'herbarium', 'seed packet'], 'mechanical'],
-    [/동물|고양이|강아지|새가|물고기|\banimals?\b/i, '동물', 'animal', ['toy animals', 'carousel', 'weathervane', 'cave painting', 'puppet'], 'architecture'],
+    [/식물|잎|덩굴|\bfloral\b|\bbotanical\b/i, '식물', 'botanical', ['pressed flowers', 'mushroom', 'coral', 'herbarium', 'seed packet'], 'mechanical'],
+    [/동물|\banimals?\b/i, '동물', 'animal', ['toy animals', 'carousel', 'weathervane', 'cave painting', 'puppet'], 'architecture'],
     [/손\s?글씨|손으로|낙서|드로잉|\bhand\s?drawn\b|\bdoodle\b/i, '손으로 그린', 'hand drawn', ['children drawing', 'chalkboard', 'sketchbook', 'graffiti', 'embroidery'], 'precise technical drawing'],
     [/겹치|겹쳐|레이어|투명|\boverlap\w*|\blayer\w*|\btransparent\b/i, '겹치는', 'overlapping transparent', ['stained glass', 'tissue paper', 'sunglasses', 'shadow puppet', 'x-ray flower'], 'flat single layer'],
     [/얽히|연결|네트워크|관계|\bconnect\w*|\bnetwork\b/i, '이어지는', 'connected network', ['spider web', 'knots', 'subway map', 'lace', 'tree roots'], 'isolated object'],
@@ -64,12 +64,13 @@ window.MD_WORDS = (() => {
     [/차가|차분|고요|조용|\bcalm\b|\bquiet\b/i, '차분한', 'calm', 'loud vibrant'],
     [/따뜻|따듯|아늑|\bwarm\b|\bcozy\b/i, '따뜻한', 'warm', 'cold industrial'],
     [/귀여|깜찍|아기자기|\bcute\b/i, '귀여운', 'cute', 'severe'],
-    [/유쾌|재밌|재미|장난|발랄|\bplayful\b|\bfun\b/i, '장난스러운', 'playful', 'solemn'],
+    [/유쾌|재밌|재미|장난(?!감)|발랄|\bplayful\b|\bfun\b/i, '장난스러운', 'playful', 'solemn'],
     [/강렬|힘찬|거친|\bbold\b|\braw\b/i, '강렬한', 'bold', 'delicate'],
     [/우아|고급|세련|\belegant\b|\bluxur\w*/i, '우아한', 'elegant', 'raw punk'],
     [/몽환|꿈|환상|초현실|\bdream\w*|\bsurreal\w*/i, '꿈같은', 'surreal dreamy', 'documentary'],
     [/어두운|어둡|다크|\bdark\b/i, '어두운', 'dark', 'bright pastel'],
     [/밝은|산뜻|상큼|파스텔|\bbright\b|\bpastel\b/i, '밝은', 'bright pastel', 'dark monochrome'],
+    [/노란|노랑/, '노란', 'yellow', 'purple'], [/빨간|빨강|붉은/, '빨간', 'red', 'green'], [/파란|파랑|푸른/, '파란', 'blue', 'orange'], [/초록|녹색/, '초록', 'green', 'red'], [/분홍|핑크/, '분홍', 'pink', 'green'], [/보라색|보랏빛/, '보라색', 'purple', 'yellow'],
     [/흑백|모노톤|\bmonochrome\b|\bblack and white\b/i, '흑백', 'black and white', 'multicolor'],
     [/컬러풀|알록달록|원색|\bcolou?rful\b/i, '알록달록한', 'colorful', 'monochrome'],
     [/레트로|빈티지|복고|옛날|\bretro\b|\bvintage\b/i, '옛날 느낌의', 'vintage', 'futuristic'],
@@ -120,6 +121,21 @@ window.MD_WORDS = (() => {
     [/얼굴|사람|인물|\bportrait\b|\bface\b/i, '사람', 'portrait face'],
     [/과학적?|생물학적?|의학|현미경|\bscien\w*|\bmedical\b|\bmicroscop\w*/i, '과학', 'scientific']
   ];
+
+  // 소재: 눈에 보이는 물건과 생물. 이 낱말이 제목이나 태그에 있는 이미지만 보여 준다
+  const things = [
+    [/(?<![가-힣])오리(?!지널|엔)/, '오리', 'duck'], [/고양이|냥이/, '고양이', 'cat'], [/강아지|멍멍이/, '강아지', 'dog'], [/토끼/, '토끼', 'rabbit'], [/(?<![가-힣])곰(?!팡)|곰돌이/, '곰', 'bear'],
+    [/호랑이/, '호랑이', 'tiger'], [/사자(?!성)/, '사자', 'lion'], [/여우/, '여우', 'fox'], [/늑대/, '늑대', 'wolf'], [/코끼리/, '코끼리', 'elephant'], [/원숭이/, '원숭이', 'monkey'], [/돼지/, '돼지', 'pig'], [/개구리/, '개구리', 'frog'], [/거북이?/, '거북이', 'turtle'],
+    [/물고기|생선/, '물고기', 'fish'], [/고래/, '고래', 'whale'], [/상어/, '상어', 'shark'], [/문어/, '문어', 'octopus'], [/펭귄/, '펭귄', 'penguin'], [/비둘기/, '비둘기', 'pigeon'], [/부엉이|올빼미/, '부엉이', 'owl'], [/병아리|(?<![가-힣])닭/, '닭', 'chicken'], [/나비(?!넥)/, '나비', 'butterfly'], [/달팽이/, '달팽이', 'snail'], [/공룡/, '공룡', 'dinosaur'], [/(?<![가-힣])용(?=\s|이|을|의|$)/, '용', 'dragon'],
+    [/해바라기/, '해바라기', 'sunflower'], [/장미/, '장미', 'rose'], [/튤립/, '튤립', 'tulip'], [/(?<![가-힣])꽃|\bflowers?\b/i, '꽃', 'flower'], [/선인장/, '선인장', 'cactus'], [/버섯/, '버섯', 'mushroom'],
+    [/사과(?!하|드)/, '사과', 'apple'], [/딸기/, '딸기', 'strawberry'], [/레몬/, '레몬', 'lemon'], [/체리/, '체리', 'cherry'], [/토마토/, '토마토', 'tomato'], [/과일/, '과일', 'fruit'], [/피자/, '피자', 'pizza'], [/햄버거|버거/, '햄버거', 'burger'], [/아이스크림/, '아이스크림', 'ice cream'],
+    [/커피|\bcoffee\b/i, '커피', 'coffee'], [/케이크/, '케이크', 'cake'], [/와인|\bwine\b/i, '와인', 'wine'], [/맥주|\bbeer\b/i, '맥주', 'beer'], [/향수|\bperfume\b/i, '향수', 'perfume'],
+    [/하트/, '하트', 'heart'], [/(?<![가-힣])달(?=이|을|\s|빛)/, '달', 'moon'], [/태양|해님/, '태양', 'sun'], [/구름/, '구름', 'cloud'], [/무지개/, '무지개', 'rainbow'], [/불꽃/, '불꽃', 'fire'], [/(?<![가-힣])산(?=이|을|\s)/, '산', 'mountain'], [/바다|파도|\bocean\b/i, '바다', 'sea'],
+    [/자전거/, '자전거', 'bicycle'], [/자동차/, '자동차', 'car'], [/기차/, '기차', 'train'], [/비행기/, '비행기', 'airplane'], [/로켓/, '로켓', 'rocket'], [/우산/, '우산', 'umbrella'], [/열쇠/, '열쇠', 'key'], [/시계/, '시계', 'clock'], [/모자(?!이크|라)/, '모자', 'hat'], [/신발|운동화/, '신발', 'shoe'], [/기타(?=를|가|\s)/, '기타', 'guitar'], [/피아노/, '피아노', 'piano'], [/카메라/, '카메라', 'camera'], [/전화기/, '전화기', 'telephone'],
+    [/로봇/, '로봇', 'robot'], [/유령|귀신/, '유령', 'ghost'], [/해골/, '해골', 'skull'], [/천사/, '천사', 'angel'], [/악마/, '악마', 'devil'], [/우주인/, '우주인', 'astronaut'], [/(?<![가-힣])손(?=이|을|의|\s)(?!\s?글씨)/, '손', 'hand'], [/입술/, '입술', 'lips']
+  ];
+  // 소재를 어떤 그래픽으로 볼지: [한국어, 영어, V&A 종류]
+  const formats = [['일러스트', 'illustration', 'illustration'], ['로고', 'logo', ''], ['캐릭터', 'character', 'toy'], ['포스터', 'poster', 'poster'], ['아이콘', 'icon', ''], ['스티커', 'sticker', 'badge'], ['패턴', 'pattern', 'furnishing fabric'], ['드로잉', 'drawing', 'drawing'], ['장난감', 'toy', 'toy'], ['판화', 'print', 'print'], ['벽화', 'street art', ''], ['도자기', 'ceramic', 'figure'], ['자수', 'embroidery', 'embroidery'], ['조각', 'sculpture', 'sculpture'], ['카드', 'card', 'card'], ['종이접기', 'origami', '']];
 
   // 빼기 표시: [표현, 앞으로 거슬러 볼 글자 수]
   const excludeMarks = [[/제외/g, 60], [/싫/g, 18], [/말고/g, 12], [/빼고|빼줘/g, 12], [/없이|없는/g, 10], [/아닌/g, 10], [/않/g, 6]];
@@ -202,5 +218,5 @@ window.MD_WORDS = (() => {
 
   const stop = /^(커버|매개|매개로|주제|주제로|바탕|중심|요소|그리고|그런데|하지만|나는|내가|우리|저는|뭔가|어떤|이런|그런|저런|같은|같이|처럼|느낌|느낌의|느낌으로|스타일|스타일의|디자인|디자인의|레퍼런스|이미지|아이디어|시스템|작업|과제|프로젝트|위한|위해|대한|하는|되는|있는|보이는|보이고|쓰고|싶어|싶고|싶다|싶은|찾고|찾아|찾아줘|만들|만들고|너무|조금|아주|정말|매우|좀|더|것|것처럼|하나의|하나|여러|들어간|들어가는|사용한|활용한|콘셉트|컨셉|무드|분위기|분위기의|제외|제외하고|말고|빼고|없이|아닌)$/;
 
-  return { fields, forms, moods, materials, subjects, excludeMarks, excludeTitles, detours, oddKo, oppositeKo, museum, short, types, block, stop };
+  return { fields, forms, moods, materials, subjects, things, formats, excludeMarks, excludeTitles, detours, oddKo, oppositeKo, museum, short, types, block, stop };
 })();

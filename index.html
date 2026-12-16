@@ -71,7 +71,7 @@
 </main>
 
 <footer class="foot">
-  <p>이미지는 V&amp;A, 클리블랜드 미술관, Openverse, Wikimedia Commons에서 실시간으로 불러와요. 작업에 쓰기 전에 원본 페이지에서 저작권을 확인하세요.</p>
+  <p>이미지는 Openverse, Iconify, V&amp;A, 클리블랜드 미술관, Wikimedia Commons에서 실시간으로 불러와요. 작업에 쓰기 전에 원본 페이지에서 저작권을 확인하세요.</p>
   <p>사전에 없는 낱말만 MyMemory 번역기로 보내요. 담은 무드는 이 브라우저에만 저장돼요.</p>
 </footer>
 
@@ -96,8 +96,8 @@
   <h2 id="pTitle">링크로 담기</h2>
   <p>Pinterest 핀과 보드, Behance 프로젝트, Are.na 채널, 이미지 주소를 담을 수 있어요.</p>
   <form id="pForm">
-    <label for="pUrl">주소</label>
-    <input id="pUrl" type="url" inputmode="url" required placeholder="https://www.pinterest.com/pin/…">
+    <label for="pUrl">주소 (여러 개면 한 줄에 하나씩)</label>
+    <textarea id="pUrl" rows="3" required placeholder="https://www.pinterest.com/pin/…"></textarea>
     <label for="pNote">여기서 뭘 가져오고 싶어요?</label>
     <textarea id="pNote" rows="2" maxlength="300"></textarea>
     <p class="err" id="pErr" role="alert"></p>
